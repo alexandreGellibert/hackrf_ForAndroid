@@ -519,9 +519,17 @@ int ADDCALL hackrf_init(void)
 	if (libusb_error != 0) {
 		last_libusb_error = libusb_error;
 		return HACKRF_ERROR_LIBUSB;
-	} else {
-		return HACKRF_SUCCESS;
 	}
+
+#ifdef __ANDROID__
+	/* Non-rooted Android apps cannot enumerate USB devices directly (no
+	 * filesystem access to /dev/bus/usb); the device is opened via a
+	 * file descriptor handed down from Android's UsbManager instead
+	 * (see hackrf_open_fd below), so disable libusb's own discovery. */
+	libusb_set_option(g_libusb_context, LIBUSB_OPTION_NO_DEVICE_DISCOVERY, NULL);
+#endif
+
+	return HACKRF_SUCCESS;
 }
 
 int ADDCALL hackrf_exit(void)
@@ -890,6 +898,31 @@ int ADDCALL hackrf_open_by_serial(
 
 	return hackrf_open_setup(usb_device, device);
 }
+
+#ifdef __ANDROID__
+/* Android entry point: apps can't enumerate/open raw USB nodes directly
+ * (no filesystem access to /dev/bus/usb on non-rooted devices), only
+ * Android's UsbManager.openDevice() can, via a permission-gated grant.
+ * This wraps the already-open native fd it hands back, mirroring the
+ * same trick applied to rtl-sdr/libairspy/LimeSuite in this toolchain. */
+int ADDCALL hackrf_open_fd(int fd, hackrf_device** device)
+{
+	libusb_device_handle* usb_device = NULL;
+	int result;
+
+	if (device == NULL) {
+		return HACKRF_ERROR_INVALID_PARAM;
+	}
+
+	result = libusb_wrap_sys_device(g_libusb_context, (intptr_t) fd, &usb_device);
+	if (result != LIBUSB_SUCCESS || usb_device == NULL) {
+		last_libusb_error = result;
+		return HACKRF_ERROR_LIBUSB;
+	}
+
+	return hackrf_open_setup(usb_device, device);
+}
+#endif
 
 int ADDCALL hackrf_device_list_open(
 	hackrf_device_list_t* list,

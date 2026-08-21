@@ -23,24 +23,43 @@ project(
   LANGUAGES C
   VERSION 0.10.0)
 include(GNUInstallDirs)
-include(${PROJECT_SOURCE_DIR}/../cmake/set_release.cmake)
-set(CMAKE_MODULE_PATH ${PROJECT_SOURCE_DIR}/../cmake/modules)
 
-if(MSVC)
-  set(THREADS_USE_PTHREADS_WIN32 true)
+# Android port: this fork only carries host/libhackrf out of the upstream
+# greatscottgadgets/hackrf monorepo, so the sibling ../cmake/ helpers
+# (set_release.cmake, FindLIBUSB.cmake) it originally used aren't present.
+# RELEASE is only used for a version string reported at runtime, so a
+# static value is fine for a vendored fork.
+set(RELEASE "${PROJECT_VERSION}")
+
+if(ANDROID)
+    # Matches the CMake target name exported by the sibling
+    # third_party/libusb (libusb_CMakeListForAndroid) submodule.
+    set(LIBUSB_LIBRARIES libusb)
+    find_package(Threads REQUIRED)
 else()
-  include(TestBigEndian)
-  test_big_endian(BIGENDIAN)
-  if(${BIGENDIAN})
-    add_definitions(-DHACKRF_BIG_ENDIAN)
-  endif(${BIGENDIAN})
+    set(CMAKE_MODULE_PATH ${PROJECT_SOURCE_DIR}/../cmake/modules)
+
+    if(MSVC)
+        set(THREADS_USE_PTHREADS_WIN32 true)
+    else()
+        include(TestBigEndian)
+        test_big_endian(BIGENDIAN)
+        if(${BIGENDIAN})
+            add_definitions(-DHACKRF_BIG_ENDIAN)
+        endif(${BIGENDIAN})
+    endif()
+
+    find_package(LIBUSB REQUIRED)
+    find_package(Threads REQUIRED)
+    find_package(PThreads4W QUIET)
 endif()
 
-find_package(LIBUSB REQUIRED)
-find_package(Threads REQUIRED)
-find_package(PThreads4W QUIET)
-
 add_subdirectory(src)
+
+if(ANDROID)
+    message(STATUS "Android build: skipping desktop-only packaging (pkg-config, udev rules, CMake package export)")
+    return()
+endif()
 
 # ##############################################################################
 # Create Cmake Config-file package interface

@@ -1248,6 +1248,20 @@ extern ADDAPI int ADDCALL hackrf_open_by_serial(
 	const char* const desired_serial_number,
 	hackrf_device** device);
 
+#ifdef __ANDROID__
+/**
+ * Open HackRF device from an already-open native file descriptor (Android only).
+ * Non-rooted Android apps can't enumerate/open raw USB nodes directly; only
+ * Android's UsbManager.openDevice() can, via a permission-gated grant. Pass
+ * the fd it returns here instead of using hackrf_open()/hackrf_open_by_serial().
+ * @param[in] fd an already-open native USB device file descriptor
+ * @param[out] device device handle
+ * @return @ref HACKRF_SUCCESS on success, @ref HACKRF_ERROR_INVALID_PARAM if @p device is NULL, or other @ref hackrf_error variant
+ * @ingroup device
+ */
+extern ADDAPI int ADDCALL hackrf_open_fd(int fd, hackrf_device** device);
+#endif
+
 /**
  * Close a previously opened device
  * @param[in] device device to close

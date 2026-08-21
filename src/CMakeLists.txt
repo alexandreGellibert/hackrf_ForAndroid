@@ -27,7 +27,12 @@
 # OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 # OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
-option(ENABLE_STATIC_LIB "Build and Install libhackrf.a static library" ON)
+if(ANDROID)
+  # Only the shared lib is needed: our JNI bridge/Soapy plugin dlopen it.
+  option(ENABLE_STATIC_LIB "Build and Install libhackrf.a static library" OFF)
+else()
+  option(ENABLE_STATIC_LIB "Build and Install libhackrf.a static library" ON)
+endif()
 option(ENABLE_SHARED_LIB "Build and Install libhackrf.so shared library" ON)
 option(
   DISABLE_USB_DEVICE_DISCOVERY
@@ -59,11 +64,19 @@ function(libhackrf_common_settings libtarget)
            $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
            $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}/libhackrf>)
 
-  target_link_libraries(${libtarget} PRIVATE LIBUSB::LIBUSB)
-  if(TARGET PThreads4W::PThreads4W)
-    target_link_libraries(${libtarget} PRIVATE PThreads4W::PThreads4W)
+  if(ANDROID)
+    target_link_libraries(${libtarget} PRIVATE ${LIBUSB_LIBRARIES} android log)
   else()
-    target_link_libraries(${libtarget} PRIVATE Threads::Threads)
+    target_link_libraries(${libtarget} PRIVATE LIBUSB::LIBUSB)
+    if(TARGET PThreads4W::PThreads4W)
+      target_link_libraries(${libtarget} PRIVATE PThreads4W::PThreads4W)
+    else()
+      target_link_libraries(${libtarget} PRIVATE Threads::Threads)
+    endif()
+  endif()
+
+  if(ANDROID)
+    return()
   endif()
 
   if(${UNIX})
